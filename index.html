@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -66,18 +67,38 @@
         flex-wrap: wrap;
         gap: 15px;
       }
-      .card {
-        background: white;
-        border-radius: 10px;
-        padding: 15px 20px;
-        box-shadow: 0 2px 7px rgba(0, 0, 0, 0.08);
-        min-width: 150px;
-        cursor: pointer;
-        transition: box-shadow 0.2s ease;
-        user-select: none;
+      ul {
+        list-style: none;
+        padding-left: 0;
+        margin: 0;
+        width: 100%;
       }
-      .card:hover {
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+
+      li {
+        padding: 10px 12px;
+        border-bottom: 1px solid #ccc;
+        cursor: pointer;
+        user-select: none;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        font-size: 14px;
+        color: #212121;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        transition: background-color 0.2s ease;
+      }
+      li:last-child {
+        border-bottom: none;
+      }
+      li:hover,
+      li:focus {
+        background-color: #e5f1fb;
+        outline: none;
+        color: #005a9e;
+      }
+      li:focus-visible {
+        outline: 2px solid #005a9e;
+        outline-offset: 2px;
       }
 
       /* Buttons for adding entities */
@@ -146,7 +167,8 @@
       }
       form input[type="text"],
       form input[type="number"],
-      form select {
+      form select,
+      form textarea {
         width: 100%;
         padding: 6px;
         box-sizing: border-box;
@@ -365,121 +387,228 @@
     </div>
 
     <script>
-      // --- DOM references ---
-      const viewTitle = document.getElementById("viewTitle");
+      // DOM references grouped for clarity
+      const dom = {
+        views: {
+          viewTitle: document.getElementById("viewTitle"),
+          machinesList: document.getElementById("machinesList"),
+          clientsList: document.getElementById("clientsList"),
+          partsList: document.getElementById("partsList"),
+        },
+        buttons: {
+          menuBtns: document.querySelectorAll("#sidebar .menu-btn"),
+          addMachineBtn: document.getElementById("addMachineBtn"),
+          addClientBtn: document.getElementById("addClientBtn"),
+          addPartBtn: document.getElementById("addPartBtn"),
+        },
+        modals: {
+          details: document.getElementById("detailsModal"),
+          detailsCloseBtn: document.getElementById("detailsModalCloseBtn"),
+          detailsTitle: document.getElementById("detailsTitle"),
+          detailsBody: document.getElementById("detailsBody"),
+          addPart: document.getElementById("addPartModal"),
+          addPartCloseBtn: document.getElementById("addPartModalCloseBtn"),
+          addClient: document.getElementById("addClientModal"),
+          addClientCloseBtn: document.getElementById("addClientModalCloseBtn"),
+          addMachine: document.getElementById("addMachineModal"),
+          addMachineCloseBtn: document.getElementById(
+            "addMachineModalCloseBtn"
+          ),
+        },
+        forms: {
+          addPartForm: document.getElementById("addPartForm"),
+          addClientForm: document.getElementById("addClientForm"),
+          addMachineForm: document.getElementById("addMachineForm"),
+        },
+        inputs: {
+          existingClientSelect: document.getElementById("existingClientSelect"),
+          newClientFields: document.getElementById("newClientFields"),
+          newClientRadio: null, // to be set later
+          existingClientRadio: null, // to be set later
+        },
+        messages: {
+          addPartMessage: document.getElementById("addPartMessage"),
+          addClientMessage: document.getElementById("addClientMessage"),
+          addMachineMessage: document.getElementById("addMachineMessage"),
+        },
+      };
 
-      const machinesList = document.getElementById("machinesList");
-      const clientsList = document.getElementById("clientsList");
-      const partsList = document.getElementById("partsList");
-
-      const menuButtons = document.querySelectorAll("#sidebar .menu-btn");
-
-      // Add buttons
-      const addMachineBtn = document.getElementById("addMachineBtn");
-      const addClientBtn = document.getElementById("addClientBtn");
-      const addPartBtn = document.getElementById("addPartBtn");
-
-      // Modals and controls
-      const detailsModal = document.getElementById("detailsModal");
-      const detailsModalCloseBtn = document.getElementById(
-        "detailsModalCloseBtn"
-      );
-      const detailsTitle = document.getElementById("detailsTitle");
-      const detailsBody = document.getElementById("detailsBody");
-
-      const addPartModal = document.getElementById("addPartModal");
-      const addPartModalCloseBtn = document.getElementById(
-        "addPartModalCloseBtn"
-      );
-      const addPartForm = document.getElementById("addPartForm");
-      const addPartMessage = document.getElementById("addPartMessage");
-
-      const addClientModal = document.getElementById("addClientModal");
-      const addClientModalCloseBtn = document.getElementById(
-        "addClientModalCloseBtn"
-      );
-      const addClientForm = document.getElementById("addClientForm");
-      const addClientMessage = document.getElementById("addClientMessage");
-
-      const addMachineModal = document.getElementById("addMachineModal");
-      const addMachineModalCloseBtn = document.getElementById(
-        "addMachineModalCloseBtn"
-      );
-      const addMachineForm = document.getElementById("addMachineForm");
-      const addMachineMessage = document.getElementById("addMachineMessage");
-
-      const existingClientSelect = document.getElementById(
-        "existingClientSelect"
-      );
-      const newClientFields = document.getElementById("newClientFields");
-      const newClientRadio = addMachineForm.querySelector(
+      dom.inputs.newClientRadio = dom.forms.addMachineForm.querySelector(
         'input[name="clientOption"][value="new"]'
       );
-      const existingClientRadio = addMachineForm.querySelector(
+      dom.inputs.existingClientRadio = dom.forms.addMachineForm.querySelector(
         'input[name="clientOption"][value="existing"]'
       );
-      const machinePartsSelect = document.getElementById("machinePartsSelect");
 
-      // --- Modal Utils ---
-      function openModal(modal) {
-        modal.style.display = "block";
-        document.body.style.overflow = "hidden";
-        modal.focus();
-      }
-      function closeModal(modal) {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
-      }
+      // Modal management with stack
+      const ModalManager = (() => {
+        const stack = [];
 
-      // --- Details Modal ---
-      function openDetails(title, htmlContent) {
-        detailsTitle.textContent = title;
-        detailsBody.innerHTML = htmlContent;
-        openModal(detailsModal);
-      }
-      detailsModalCloseBtn.onclick = () => closeModal(detailsModal);
-      detailsModal.onclick = (e) => {
-        if (e.target === detailsModal) closeModal(detailsModal);
-      };
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && detailsModal.style.display === "block") {
-          closeModal(detailsModal);
+        function open(modal) {
+          if (stack.length > 0) {
+            stack[stack.length - 1].style.display = "none";
+          }
+          modal.style.display = "block";
+          document.body.style.overflow = "hidden";
+          modal.focus();
+          stack.push(modal);
         }
-      });
 
-      // --- Make cards clickable ---
-      function makeCardsClickable(container, items, field, onClickCallback) {
+        function close() {
+          if (stack.length === 0) return;
+
+          const top = stack.pop();
+          top.style.display = "none";
+
+          if (stack.length > 0) {
+            stack[stack.length - 1].style.display = "block";
+            stack[stack.length - 1].focus();
+          } else {
+            document.body.style.overflow = "";
+          }
+        }
+
+        function closeAll() {
+          while (stack.length > 0) {
+            const modal = stack.pop();
+            modal.style.display = "none";
+          }
+          document.body.style.overflow = "";
+        }
+
+        return { open, close, closeAll };
+      })();
+
+      // Modal details back stack for layered modal content switching
+      let detailsModalBackStack = [];
+
+      // Setup modal close events (unified)
+      function setupModalClose(modal, closeBtn, onCloseCallback) {
+        closeBtn.addEventListener("click", () => {
+          if (onCloseCallback) onCloseCallback();
+          else ModalManager.close();
+        });
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) {
+            if (onCloseCallback) onCloseCallback();
+            else ModalManager.close();
+          }
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && modal.style.display === "block") {
+            if (onCloseCallback) onCloseCallback();
+            else ModalManager.close();
+          }
+        });
+      }
+
+      // Generic accessible list rendering function
+      function renderList(container, items, getText, onClick) {
         container.innerHTML = "";
         if (!items.length) {
           container.textContent = "No items found.";
           return;
         }
+
+        const ul = document.createElement("ul");
+        ul.style.listStyle = "none";
+        ul.style.paddingLeft = "0";
+
         items.forEach((item) => {
-          const card = document.createElement("div");
-          card.classList.add("card");
-          card.textContent = item[field];
-          card.style.userSelect = "none";
-          card.style.cursor = "pointer";
-          card.onclick = () => onClickCallback(item);
-          container.appendChild(card);
+          const li = document.createElement("li");
+          li.textContent = getText(item);
+          li.tabIndex = 0; // For keyboard focus
+          li.style.cursor = "pointer";
+          li.style.userSelect = "none";
+
+          li.addEventListener("click", () => onClick(item));
+          li.addEventListener("keypress", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onClick(item);
+            }
+          });
+
+          ul.appendChild(li);
         });
+
+        container.appendChild(ul);
       }
 
-      // --- Data loading and details showing functions ---
-      async function loadMachines() {
+      // Data fetching helpers
+      async function fetchMachines() {
         try {
-          const machines = await window.database.getMachines();
-          makeCardsClickable(
-            machinesList,
-            machines,
-            "model",
-            showMachineDetails
-          );
-        } catch (err) {
-          machinesList.textContent = "Failed to load machines.";
-          console.error(err);
+          return await window.database.getMachines();
+        } catch (e) {
+          console.error("Failed to fetch machines:", e);
+          return [];
         }
       }
+      async function fetchClients() {
+        try {
+          return await window.database.getClients();
+        } catch (e) {
+          console.error("Failed to fetch clients:", e);
+          return [];
+        }
+      }
+      async function fetchParts() {
+        try {
+          return await window.database.getParts();
+        } catch (e) {
+          console.error("Failed to fetch parts:", e);
+          return [];
+        }
+      }
+
+      // Load and render machines list
+      async function loadMachines() {
+        const machines = await fetchMachines();
+        const clients = await fetchClients();
+
+        const clientMap = new Map(clients.map((c) => [c.id, c.name]));
+        machines.forEach((machine) => {
+          const clientName =
+            clientMap.get(machine.client_id) || "Unknown Client";
+          machine.displayText = `${machine.model} (${clientName})`;
+        });
+
+        renderList(
+          dom.views.machinesList,
+          machines,
+          (m) => m.displayText,
+          showMachineDetailsWithStack
+        );
+      }
+
+      // Load and render clients list
+      async function loadClients() {
+        const clients = await fetchClients();
+        renderList(
+          dom.views.clientsList,
+          clients,
+          (c) => c.name,
+          showClientDetailsWithStack
+        );
+      }
+
+      // Load and render parts list
+      async function loadParts() {
+        const parts = await fetchParts();
+        renderList(dom.views.partsList, parts, (p) => p.name, showPartDetails);
+      }
+
+      // Open details modal with given content, push renderer fn to back stack
+      function openDetails(title, htmlContent, restoreFn) {
+        dom.modals.detailsTitle.textContent = title;
+        dom.modals.detailsBody.innerHTML = htmlContent;
+        if (restoreFn) {
+          detailsModalBackStack.push(restoreFn);
+        }
+        ModalManager.open(dom.modals.details);
+      }
+
+      // Show machine details — no stack push (called inside showMachineDetailsWithStack)
       async function showMachineDetails(machine) {
         let partsIds = [];
         try {
@@ -487,7 +616,7 @@
         } catch {
           partsIds = [];
         }
-        const allParts = await window.database.getParts();
+        const allParts = await fetchParts();
         const partNames = partsIds.map((id) => {
           const part = allParts.find((p) => p.id === id);
           return part ? part.name : `Unknown part (ID ${id})`;
@@ -495,31 +624,33 @@
         const partsText = partNames.length
           ? partNames.join(", ")
           : "No parts used";
+
         const html = `
-    <p><strong>Model:</strong> ${machine.model}</p>
-    <p><strong>Client:</strong> ${machine.client_name} (${
+          <p><strong>Model:</strong> ${machine.model}</p>
+          <p><strong>Client:</strong> ${machine.client_name || "N/A"} (${
           machine.client_phone || "N/A"
         })</p>
-    <p><strong>Status:</strong> ${machine.status}</p>
-    <p><strong>Final Price:</strong> $${machine.final_price.toFixed(2)}</p>
-    
-    <p><strong>Notes:</strong></p>
-    <div id="notesDisplay">${
-      machine.notes
-        ? machine.notes.replace(/\n/g, "<br>")
-        : '<span style="color: #aaa; font-style: italic;">(No notes provided)</span>'
-    }</div>
-    <textarea id="notesEdit" style="width: 100%; height: 100px; display: none;"></textarea>
+          <p><strong>Status:</strong> ${machine.status}</p>
+          <p><strong>Final Price:</strong> $${machine.final_price.toFixed(
+            2
+          )}</p>
+          <p><strong>Parts:</strong> ${partsText}</p>
+          <p><strong>Notes:</strong></p>
+          <div id="notesDisplay">${
+            machine.notes
+              ? machine.notes.replace(/\n/g, "<br>")
+              : '<span style="color: #aaa; font-style: italic;">(No notes provided)</span>'
+          }</div>
+          <textarea id="notesEdit" style="width: 100%; height: 100px; display: none;"></textarea>
+          <div style="margin-top: 8px;">
+            <button id="editNotesBtn">Edit Notes</button>
+            <button id="saveNotesBtn" style="display: none;">Save</button>
+            <button id="cancelNotesBtn" style="display: none;">Cancel</button>
+            <span id="notesStatus" style="margin-left: 10px; color: green;"></span>
+          </div>`;
 
-    <div style="margin-top: 8px;">
-      <button id="editNotesBtn">Edit Notes</button>
-      <button id="saveNotesBtn" style="display: none;">Save</button>
-      <button id="cancelNotesBtn" style="display: none;">Cancel</button>
-      <span id="notesStatus" style="margin-left: 10px; color: green;"></span>
-    </div>
-  `;
         openDetails(`Machine Details For: ${machine.model}`, html);
-        // After modal content rendered, wire buttons
+
         document.getElementById("editNotesBtn").onclick = () => {
           document.getElementById("notesEdit").value = machine.notes || "";
           document.getElementById("notesEdit").style.display = "block";
@@ -549,7 +680,6 @@
         document.getElementById("saveNotesBtn").onclick = async () => {
           const newNotes = document.getElementById("notesEdit").value;
 
-          // Disable buttons to prevent spamming
           document.getElementById("saveNotesBtn").disabled = true;
           document.getElementById("cancelNotesBtn").disabled = true;
 
@@ -563,9 +693,7 @@
               notes: newNotes,
             });
 
-            // Update notes in current modal and variable
             machine.notes = newNotes;
-
             const displayNotes =
               newNotes.trim() !== ""
                 ? newNotes.replace(/\n/g, "<br>")
@@ -573,7 +701,6 @@
 
             document.getElementById("notesDisplay").innerHTML = displayNotes;
 
-            // Toggle back to view mode
             document.getElementById("notesEdit").style.display = "none";
             document.getElementById("notesDisplay").style.display = "block";
 
@@ -586,7 +713,6 @@
             document.getElementById("notesStatus").textContent =
               "Notes updated successfully.";
 
-            // Refresh machines list or details if you want
             await loadMachines();
           } catch (error) {
             document.getElementById("notesStatus").style.color = "red";
@@ -600,318 +726,352 @@
         };
       }
 
-      async function loadClients() {
-        try {
-          const clients = await window.database.getClients();
-          makeCardsClickable(clientsList, clients, "name", showClientDetails);
-        } catch (err) {
-          clientsList.textContent = "Failed to load clients.";
-          console.error(err);
+      // Show machine details but push state to back stack
+      function showMachineDetailsWithStack(machine) {
+        if (detailsModalBackStack.length === 0) {
+          // modal not open - just show machine details normally
+          showMachineDetails(machine);
+          return;
         }
+        // Push current top state (the currently displayed detail renderer function)
+        const currentRender =
+          detailsModalBackStack[detailsModalBackStack.length - 1];
+        detailsModalBackStack.push(currentRender);
+        showMachineDetails(machine);
       }
-      async function showClientDetails(client) {
-        try {
-          const machines = await window.database.getMachines();
+
+      // Show client details with clickable machines — pushes its own renderer to stack
+      async function showClientDetailsWithStack(client) {
+        // Clear back stack and push client render function
+        detailsModalBackStack = [];
+        // Use a renderer function to restore client content when navigating back
+        const renderClient = async () => {
+          const machines = await fetchMachines();
           const clientMachines = machines.filter(
             (m) => m.client_id === client.id
           );
+
           let machinesHtml = "";
           if (!clientMachines.length) {
             machinesHtml = "<p>No machines associated with this client.</p>";
           } else {
-            machinesHtml = `<ul style="padding-left: 20px;">${clientMachines
-              .map((m) => `<li>${m.model} (Status: ${m.status})</li>`)
-              .join("")}</ul>`;
+            machinesHtml =
+              `<ul style="padding-left: 20px;">` +
+              clientMachines
+                .map(
+                  (m) => `
+              <li>
+                <button 
+                  style="all:unset; cursor:pointer; color:#0078d7; text-decoration:underline;" 
+                  type="button" 
+                  data-machine-id="${m.id}"
+                >
+                  ${m.model} (Status: ${m.status})
+                </button>
+              </li>`
+                )
+                .join("") +
+              `</ul>`;
           }
+
           const html = `
-          <p><strong>Name:</strong> ${client.name}</p>
-          <p><strong>Phone:</strong> ${client.phone || "N/A"}</p>
-          <h3>Machines Associated</h3>
-          ${machinesHtml}
-        `;
+            <p><strong>Name:</strong> ${client.name}</p>
+            <p><strong>Phone:</strong> ${client.phone || "N/A"}</p>
+            <h3>Machines Associated</h3>
+            ${machinesHtml}
+          `;
+
+          // Open modal and push renderer to stack IF not already there
+          if (
+            detailsModalBackStack.length === 0 ||
+            detailsModalBackStack[detailsModalBackStack.length - 1] !==
+              renderClient
+          ) {
+            detailsModalBackStack.push(renderClient);
+          }
           openDetails(`Client Details For ${client.name}`, html);
-        } catch (err) {
-          console.error(err);
-          openDetails("Error", "<p>Failed to load client machines.</p>");
-        }
+
+          // Attach click handlers to machine buttons
+          clientMachines.forEach((machine) => {
+            const btn = document.querySelector(
+              `[data-machine-id="${machine.id}"]`
+            );
+            if (btn) {
+              btn.addEventListener("click", () => {
+                showMachineDetailsWithStack(machine);
+              });
+            }
+          });
+        };
+
+        await renderClient();
       }
 
-      async function loadParts() {
-        try {
-          const parts = await window.database.getParts();
-          makeCardsClickable(partsList, parts, "name", showPartDetails);
-        } catch (err) {
-          partsList.textContent = "Failed to load parts.";
-          console.error(err);
-        }
-      }
+      // Show part details (no back stack needed)
       async function showPartDetails(part) {
         const price = Number(part.price) || 0;
         const html = `
-        <p><strong>Name:</strong> ${part.name || "N/A"}</p>
-        <p><strong>Price:</strong> $${price.toFixed(2)}</p>
-        <p><strong>Off App Code:</strong> ${part.off_app_code || "N/A"}</p>
-      `;
+          <p><strong>Name:</strong> ${part.name || "N/A"}</p>
+          <p><strong>Price:</strong> $${price.toFixed(2)}</p>
+          <p><strong>Off App Code:</strong> ${part.off_app_code || "N/A"}</p>
+        `;
         openDetails(`Part Details For ${part.name}`, html);
       }
 
-      // --- Buttons visibility update ---
-      function updateAddMachineButtonVisibility(view) {
-        addMachineBtn.style.display =
-          view === "machines" ? "inline-block" : "none";
-      }
-      function updateAddClientButtonVisibility(view) {
-        addClientBtn.style.display =
-          view === "clients" ? "inline-block" : "none";
-      }
-      function updateAddPartButtonVisibility(view) {
-        addPartBtn.style.display = view === "parts" ? "inline-block" : "none";
+      // Close modal or go back in details modal stack if multiple layers
+      function closeDetailsModalOrGoBack() {
+        if (detailsModalBackStack.length > 1) {
+          // Pop current detail, restore previous
+          detailsModalBackStack.pop();
+          const prevRender =
+            detailsModalBackStack[detailsModalBackStack.length - 1];
+          prevRender();
+        } else {
+          detailsModalBackStack = [];
+          ModalManager.close();
+        }
       }
 
-      // --- Switch view logic ---
+      // Button visibility control
+      function updateAddButtonVisibility(view) {
+        dom.buttons.addMachineBtn.style.display =
+          view === "machines" ? "inline-block" : "none";
+        dom.buttons.addClientBtn.style.display =
+          view === "clients" ? "inline-block" : "none";
+        dom.buttons.addPartBtn.style.display =
+          view === "parts" ? "inline-block" : "none";
+      }
+
+      // Switching main views
       async function switchView(view) {
-        menuButtons.forEach((btn) =>
+        dom.buttons.menuBtns.forEach((btn) =>
           btn.classList.toggle("active", btn.dataset.view === view)
         );
-        viewTitle.textContent = view.charAt(0).toUpperCase() + view.slice(1);
-        machinesList.style.display = "none";
-        clientsList.style.display = "none";
-        partsList.style.display = "none";
+        dom.views.viewTitle.textContent =
+          view.charAt(0).toUpperCase() + view.slice(1);
 
-        closeModal(detailsModal);
-        closeModal(addMachineModal);
-        closeModal(addClientModal);
-        closeModal(addPartModal);
+        dom.views.machinesList.style.display = "none";
+        dom.views.clientsList.style.display = "none";
+        dom.views.partsList.style.display = "none";
 
-        updateAddMachineButtonVisibility(view);
-        updateAddClientButtonVisibility(view);
-        updateAddPartButtonVisibility(view);
+        ModalManager.closeAll();
+        detailsModalBackStack = [];
+
+        updateAddButtonVisibility(view);
 
         if (view === "machines") {
-          machinesList.style.display = "flex";
+          dom.views.machinesList.style.display = "flex";
           await loadMachines();
         } else if (view === "clients") {
-          clientsList.style.display = "flex";
+          dom.views.clientsList.style.display = "flex";
           await loadClients();
         } else if (view === "parts") {
-          partsList.style.display = "flex";
+          dom.views.partsList.style.display = "flex";
           await loadParts();
         }
       }
-      menuButtons.forEach((btn) => {
-        btn.addEventListener("click", () => switchView(btn.dataset.view));
-      });
 
-      // --- Add Part modal controls ---
-      addPartBtn.addEventListener("click", () => openModal(addPartModal));
-      addPartModalCloseBtn.addEventListener("click", () =>
-        closeModal(addPartModal)
-      );
-      addPartModal.addEventListener("click", (e) => {
-        if (e.target === addPartModal) closeModal(addPartModal);
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && addPartModal.style.display === "block")
-          closeModal(addPartModal);
-      });
-
-      addPartForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const name = document.getElementById("partName").value.trim();
-        const price = parseFloat(document.getElementById("partPrice").value);
-        const off_app_code = document.getElementById("partCode").value.trim();
-        if (!name) {
-          addPartMessage.textContent = "Name is required.";
-          addPartMessage.style.color = "red";
-          return;
-        }
-        try {
-          addPartMessage.textContent = "Adding part...";
-          addPartMessage.style.color = "black";
-          const result = await window.database.addPart({
-            name,
-            price,
-            off_app_code,
-          });
-          addPartMessage.textContent = `Part added successfully with ID ${result.id}`;
-          addPartMessage.style.color = "green";
-          addPartForm.reset();
-          await loadParts();
-          setTimeout(() => closeModal(addPartModal), 1000);
-        } catch (error) {
-          addPartMessage.textContent = `Error: ${error.message}`;
-          addPartMessage.style.color = "red";
-        }
-      });
-
-      // --- Add Client modal controls ---
-      addClientBtn.addEventListener("click", () => openModal(addClientModal));
-      addClientModalCloseBtn.addEventListener("click", () =>
-        closeModal(addClientModal)
-      );
-      addClientModal.addEventListener("click", (e) => {
-        if (e.target === addClientModal) closeModal(addClientModal);
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && addClientModal.style.display === "block")
-          closeModal(addClientModal);
-      });
-
-      addClientForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const name = document.getElementById("clientName").value.trim();
-        const phone = document.getElementById("clientPhone").value.trim();
-        if (!name) {
-          addClientMessage.textContent = "Name is required.";
-          addClientMessage.style.color = "red";
-          return;
-        }
-        try {
-          addClientMessage.textContent = "Adding client...";
-          addClientMessage.style.color = "black";
-          const result = await window.database.addClient({ name, phone });
-          addClientMessage.textContent = `Client added successfully with ID ${result.id}`;
-          addClientMessage.style.color = "green";
-          addClientForm.reset();
-          await loadClients();
-          setTimeout(() => closeModal(addClientModal), 1000);
-        } catch (error) {
-          addClientMessage.textContent = `Error: ${error.message}`;
-          addClientMessage.style.color = "red";
-        }
-      });
-
-      // --- Add Machine modal controls and logic ---
-      addMachineBtn.addEventListener("click", openAddMachineModal);
-      addMachineModalCloseBtn.addEventListener("click", () =>
-        closeModal(addMachineModal)
-      );
-      addMachineModal.addEventListener("click", (e) => {
-        if (e.target === addMachineModal) closeModal(addMachineModal);
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && addMachineModal.style.display === "block")
-          closeModal(addMachineModal);
-      });
-
+      // Toggle client fields for Add Machine modal
       function toggleClientFields() {
-        if (newClientRadio.checked) {
-          newClientFields.style.display = "block";
-          existingClientSelect.disabled = true;
+        if (dom.inputs.newClientRadio.checked) {
+          dom.inputs.newClientFields.style.display = "block";
+          dom.inputs.existingClientSelect.disabled = true;
         } else {
-          newClientFields.style.display = "none";
-          existingClientSelect.disabled = false;
+          dom.inputs.newClientFields.style.display = "none";
+          dom.inputs.existingClientSelect.disabled = false;
         }
       }
-      addMachineForm
-        .querySelectorAll('input[name="clientOption"]')
-        .forEach((radio) =>
-          radio.addEventListener("change", toggleClientFields)
-        );
 
+      // Open Add Machine modal and load clients
       async function openAddMachineModal() {
-        openModal(addMachineModal);
-        addMachineMessage.textContent = "";
-        addMachineForm.reset();
+        ModalManager.open(dom.modals.addMachine);
+        dom.messages.addMachineMessage.textContent = "";
+        dom.forms.addMachineForm.reset();
 
-        // Load existing clients
         try {
-          const clients = await window.database.getClients();
-          existingClientSelect.innerHTML = clients
+          const clients = await fetchClients();
+          dom.inputs.existingClientSelect.innerHTML = clients
             .map((c) => `<option value="${c.id}">${c.name}</option>`)
             .join("");
         } catch (err) {
-          existingClientSelect.innerHTML =
+          dom.inputs.existingClientSelect.innerHTML =
             "<option disabled>Error loading clients</option>";
-          console.error(err);
-        }
-
-        // Load parts
-        try {
-          const parts = await window.database.getParts();
-          machinePartsSelect.innerHTML = parts
-            .map((p) => `<option value="${p.id}">${p.name}</option>`)
-            .join("");
-        } catch (err) {
-          machinePartsSelect.innerHTML =
-            "<option disabled>Error loading parts</option>";
           console.error(err);
         }
 
         toggleClientFields();
         document.getElementById("machineModel").focus();
       }
-      // Add machine form
-      addMachineForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const model = document.getElementById("machineModel").value.trim();
-        const status = document.getElementById("machineStatus").value;
-        const final_price =
-          parseFloat(document.getElementById("machineFinalPrice").value) || 0;
-        let client_id;
 
-        if (newClientRadio.checked) {
-          const newClientName = document
-            .getElementById("newClientName")
-            .value.trim();
-          const newClientPhone = document
-            .getElementById("newClientPhone")
-            .value.trim();
-          if (!newClientName) {
-            addMachineMessage.textContent = "New client name is required.";
-            addMachineMessage.style.color = "red";
-            return;
-          }
-          addMachineMessage.textContent = "Adding new client...";
-          addMachineMessage.style.color = "black";
-          try {
-            const newClient = await window.database.addClient({
-              name: newClientName,
-              phone: newClientPhone,
-            });
-            client_id = newClient.id;
-          } catch (error) {
-            addMachineMessage.textContent = `Error adding client: ${error.message}`;
-            addMachineMessage.style.color = "red";
-            return;
-          }
-        } else {
-          client_id = existingClientSelect.value;
-          if (!client_id) {
-            addMachineMessage.textContent = "Please select an existing client.";
-            addMachineMessage.style.color = "red";
-            return;
-          }
-        }
+      // Bind event listeners helper
+      function bindEventListeners() {
+        dom.buttons.menuBtns.forEach((btn) => {
+          btn.addEventListener("click", () => switchView(btn.dataset.view));
+        });
 
-        const notes = document.getElementById("machineNotes").value.trim();
+        dom.buttons.addMachineBtn.addEventListener(
+          "click",
+          openAddMachineModal
+        );
+        dom.buttons.addClientBtn.addEventListener("click", () =>
+          ModalManager.open(dom.modals.addClient)
+        );
+        dom.buttons.addPartBtn.addEventListener("click", () =>
+          ModalManager.open(dom.modals.addPart)
+        );
 
-        addMachineMessage.textContent = "Adding machine...";
-        addMachineMessage.style.color = "black";
-
-        try {
-          const result = await window.database.addMachine({
-            model,
-            client_id: Number(client_id),
-            status,
-            final_price,
-            notes,
+        dom.forms.addMachineForm
+          .querySelectorAll('input[name="clientOption"]')
+          .forEach((radio) => {
+            radio.addEventListener("change", toggleClientFields);
           });
-          addMachineMessage.textContent = `Machine added successfully with ID ${result.id}`;
-          addMachineMessage.style.color = "green";
-          addMachineForm.reset();
-          closeModal(addMachineModal);
-          await loadMachines();
-        } catch (error) {
-          addMachineMessage.textContent = `Error adding machine: ${error.message}`;
-          addMachineMessage.style.color = "red";
-        }
-      });
 
-      // --- Initialize app ---
-      window.onload = () => {
-        switchView("machines");
-      };
+        // Add Part form submit
+        dom.forms.addPartForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const name = document.getElementById("partName").value.trim();
+          const price = parseFloat(document.getElementById("partPrice").value);
+          const off_app_code = document.getElementById("partCode").value.trim();
+
+          if (!name) {
+            dom.messages.addPartMessage.textContent = "Name is required.";
+            dom.messages.addPartMessage.style.color = "red";
+            return;
+          }
+          try {
+            dom.messages.addPartMessage.textContent = "Adding part...";
+            dom.messages.addPartMessage.style.color = "black";
+            const result = await window.database.addPart({
+              name,
+              price,
+              off_app_code,
+            });
+            dom.messages.addPartMessage.textContent = `Part added successfully with ID ${result.id}`;
+            dom.messages.addPartMessage.style.color = "green";
+            dom.forms.addPartForm.reset();
+            await loadParts();
+            setTimeout(() => ModalManager.close(), 1000);
+          } catch (error) {
+            dom.messages.addPartMessage.textContent = `Error: ${error.message}`;
+            dom.messages.addPartMessage.style.color = "red";
+          }
+        });
+
+        // Add Client form submit
+        dom.forms.addClientForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const name = document.getElementById("clientName").value.trim();
+          const phone = document.getElementById("clientPhone").value.trim();
+
+          if (!name) {
+            dom.messages.addClientMessage.textContent = "Name is required.";
+            dom.messages.addClientMessage.style.color = "red";
+            return;
+          }
+          try {
+            dom.messages.addClientMessage.textContent = "Adding client...";
+            dom.messages.addClientMessage.style.color = "black";
+            const result = await window.database.addClient({ name, phone });
+            dom.messages.addClientMessage.textContent = `Client added successfully with ID ${result.id}`;
+            dom.messages.addClientMessage.style.color = "green";
+            dom.forms.addClientForm.reset();
+            await loadClients();
+            setTimeout(() => ModalManager.close(), 1000);
+          } catch (error) {
+            dom.messages.addClientMessage.textContent = `Error: ${error.message}`;
+            dom.messages.addClientMessage.style.color = "red";
+          }
+        });
+
+        // Add Machine form submit
+        dom.forms.addMachineForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const model = document.getElementById("machineModel").value.trim();
+          const status = document.getElementById("machineStatus").value;
+          const final_price =
+            parseFloat(document.getElementById("machineFinalPrice").value) || 0;
+          let client_id;
+
+          if (dom.inputs.newClientRadio.checked) {
+            const newClientName = document
+              .getElementById("newClientName")
+              .value.trim();
+            const newClientPhone = document
+              .getElementById("newClientPhone")
+              .value.trim();
+            if (!newClientName) {
+              dom.messages.addMachineMessage.textContent =
+                "New client name is required.";
+              dom.messages.addMachineMessage.style.color = "red";
+              return;
+            }
+            dom.messages.addMachineMessage.textContent = "Adding new client...";
+            dom.messages.addMachineMessage.style.color = "black";
+            try {
+              const newClient = await window.database.addClient({
+                name: newClientName,
+                phone: newClientPhone,
+              });
+              client_id = newClient.id;
+            } catch (error) {
+              dom.messages.addMachineMessage.textContent = `Error adding client: ${error.message}`;
+              dom.messages.addMachineMessage.style.color = "red";
+              return;
+            }
+          } else {
+            client_id = dom.inputs.existingClientSelect.value;
+            if (!client_id) {
+              dom.messages.addMachineMessage.textContent =
+                "Please select an existing client.";
+              dom.messages.addMachineMessage.style.color = "red";
+              return;
+            }
+          }
+
+          const notes = document.getElementById("machineNotes").value.trim();
+
+          dom.messages.addMachineMessage.textContent = "Adding machine...";
+          dom.messages.addMachineMessage.style.color = "black";
+
+          try {
+            const result = await window.database.addMachine({
+              model,
+              client_id: Number(client_id),
+              status,
+              final_price,
+              notes,
+            });
+            dom.messages.addMachineMessage.textContent = `Machine added successfully with ID ${result.id}`;
+            dom.messages.addMachineMessage.style.color = "green";
+            dom.forms.addMachineForm.reset();
+            ModalManager.close();
+            await loadMachines();
+          } catch (error) {
+            dom.messages.addMachineMessage.textContent = `Error adding machine: ${error.message}`;
+            dom.messages.addMachineMessage.style.color = "red";
+          }
+        });
+      }
+
+      // Initialize modal close button and overlay to use backstack-aware close for details modal
+      function initModalCloseBindings() {
+        setupModalClose(
+          dom.modals.details,
+          dom.modals.detailsCloseBtn,
+          closeDetailsModalOrGoBack
+        );
+        setupModalClose(dom.modals.addPart, dom.modals.addPartCloseBtn);
+        setupModalClose(dom.modals.addClient, dom.modals.addClientCloseBtn);
+        setupModalClose(dom.modals.addMachine, dom.modals.addMachineCloseBtn);
+      }
+
+      async function init() {
+        initModalCloseBindings();
+        bindEventListeners();
+        await switchView("machines");
+      }
+
+      window.onload = init;
     </script>
   </body>
 </html>
