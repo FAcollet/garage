@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Details</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 20px;
+        color: #333;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="detailsContainer"></div>
+
+    <script>
+      const { ipcRenderer } = require("electron");
+
+      // Listen for content sent from the main window
+      ipcRenderer.on("show-details", (event, htmlContent, title) => {
+        document.title = title || "Details";
+        document.getElementById("detailsContainer").innerHTML = htmlContent;
+      });
+    </script>
+  </body>
+</html>

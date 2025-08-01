@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Machines in the Shop</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 40px auto;
+        max-width: 600px;
+        background-color: #fff;
+        color: #333;
+      }
+      h1 {
+        color: #0078d7;
+      }
+      .machine {
+        border: 1px solid #ccc;
+        margin: 10px 0;
+        padding: 10px;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+  <div id="appContainer" style="display: flex; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333;">
+    <!-- Sidebar -->
+    <nav id="sidebar" style="width: 200px; background-color: #0078D7; color: white; display: flex; flex-direction: column; padding-top: 20px;">
+      <button class="menu-btn active" data-view="machines" style="padding: 15px; background: none; border: none; color: white; font-size: 16px; cursor: pointer; text-align: left; outline: none;">
+        Machines
+      </button>
+      <button class="menu-btn" data-view="clients" style="padding: 15px; background: none; border: none; color: white; font-size: 16px; cursor: pointer; text-align: left; outline: none;">
+        Clients
+      </button>
+      <button class="menu-btn" data-view="parts" style="padding: 15px; background: none; border: none; color: white; font-size: 16px; cursor: pointer; text-align: left; outline: none;">
+        Parts
+      </button>
+    </nav>
+
+    <!-- Content area -->
+    <main id="contentArea" style="flex: 1; padding: 20px; overflow-y: auto; background: #f3f3f3;">
+      <h1 id="viewTitle">Machines</h1>
+
+      <div id="machinesList" class="list-container"></div>
+      <div id="clientsList" class="list-container" style="display:none;"></div>
+      <div id="partsList" class="list-container" style="display:none;"></div>
+      <div id="detailsPanel" style="margin-top: 30px; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 15px rgba(0,0,0,0.1); display: none; max-height: 300px; overflow-y: auto;">
+    <!-- Details content will be inserted here -->
+    </div>
+    </main>
+  </div>
+
+  <style>
+    .list-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 15px 20px;
+      box-shadow: 0 2px 7px rgba(0,0,0,0.08);
+      min-width: 150px;
+      cursor: default;
+      transition: box-shadow 0.2s ease;
+      user-select: none;
+    }
+    .card:hover {
+      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    }
+
+    /* Sidebar button active highlight */
+    #sidebar .menu-btn.active {
+      background-color: #005a9e;
+      font-weight: 700;
+    }
+  </style>
+  <script>
+  // DOM references (add detailsPanel)
+  const detailsPanel = document.getElementById('detailsPanel');
+
+  // Utility: clear & hide details panel
+  function clearDetails() {
+    detailsPanel.style.display = 'none';
+    detailsPanel.innerHTML = '';
+  }
+
+  // Render details helper
+  function renderDetails(title, htmlContent) {
+    detailsPanel.style.display = 'block';
+    detailsPanel.innerHTML = `<h2 style="color:#0078D7;">${title}</h2>${htmlContent}`;
+  }
+
+  // Make cards clickable and attach handler with callback to fetch detail on click
+  function makeCardsClickable(container, items, field, onClickCallback) {
+    container.innerHTML = '';
+    if (!items.length) {
+      container.textContent = 'No items found.';
+      clearDetails();
+      return;
+    }
+    items.forEach(item => {
+      const card = document.createElement('div');
+      card.classList.add('card');
+      card.textContent = item[field];
+      card.style.userSelect = 'none';
+      card.style.cursor = 'pointer';
+      card.onclick = () => onClickCallback(item);
+      container.appendChild(card);
+    });
+  }
+
+  // Load and render machines list (model shown in card)
+  async function loadMachines() {
+    try {
+      const machines = await window.database.getMachines();
+      makeCardsClickable(machinesList, machines, 'model', showMachineDetails);
+    } catch (err) {
+      machinesList.textContent = 'Failed to load machines.';
+      console.error(err);
+    }
+  }
+
+  // Load and render clients list (name shown)
+  async function loadClients() {
+    try {
+      const clients = await window.database.getClients();
+      makeCardsClickable(clientsList, clients, 'name', showClientDetails);
+    } catch (err) {
+      clientsList.textContent = 'Failed to load clients.';
+      console.error(err);
+    }
+  }
+
+  // Load and render parts list (name shown)
+  async function loadParts() {
+    try {
+      const parts = await window.database.getParts();
+      makeCardsClickable(partsList, parts, 'name', showPartDetails);
+    } catch (err) {
+      partsList.textContent = 'Failed to load parts.';
+      console.error(err);
+    }
+  }
+
+//   // Show detailed info for a machine
+//   async function showMachineDetails(machine) {
+//   let partsIds = [];
+//   try {
+//     partsIds = JSON.parse(machine.parts || '[]');
+//   } catch {
+//     partsIds = [];
+//   }
+
+//   // Fetch all parts for lookup
+//   const allParts = await window.database.getParts();
+
+//   // Map part IDs to names
+//   const partNames = partsIds.map(id => {
+//     const part = allParts.find(p => p.id === id);
+//     return part ? part.name : `Unknown part (ID ${id})`;
+//   });
+
+//   const partsText = partNames.length > 0 ? partNames.join(', ') : 'No parts used';
+
+//   const html = `
+//     <p><strong>Model:</strong> ${machine.model}</p>
+//     <p><strong>Client:</strong> ${machine.client_name} (${machine.client_phone || 'N/A'})</p>
+//     <p><strong>Status:</strong> ${machine.status}</p>
+//     <p><strong>Final Price:</strong> $${machine.final_price.toFixed(2)}</p>
+//     <p><strong>Parts Used:</strong> ${partsText}</p>
+//   `;
+//   renderDetails(`Machine Details - ID: ${machine.id}`, html);
+// }
+
+async function showMachineDetails(machine) {
+  let partsIds = [];
+  try {
+    partsIds = JSON.parse(machine.parts || '[]');
+  } catch {
+    partsIds = [];
+  }
+
+  const allParts = await window.database.getParts();
+  const partNames = partsIds.map(id => {
+    const part = allParts.find(p => p.id === id);
+    return part ? part.name : `Unknown part (ID ${id})`;
+  });
+  const partsText = partNames.length > 0 ? partNames.join(', ') : 'No parts used';
+
+  const html = `
+    <p><strong>Model:</strong> ${machine.model}</p>
+    <p><strong>Client:</strong> ${machine.client_name} (${machine.client_phone || 'N/A'})</p>
+    <p><strong>Status:</strong> ${machine.status}</p>
+    <p><strong>Final Price:</strong> $${machine.final_price.toFixed(2)}</p>
+    <p><strong>Parts Used:</strong> ${partsText}</p>
+  `;
+
+  window.modal.open(html, `Machine Details - ID: ${machine.id}`);
+}
+
+
+
+  // Show detailed info for a part
+  async function showPartDetails(part) {
+    const html = `
+      <p><strong>Name:</strong> ${part.name}</p>
+      <p><strong>Price:</strong> $${part.price.toFixed(2)}</p>
+      <p><strong>Off App Code:</strong> ${part.off_app_code || 'N/A'}</p>
+    `;
+    renderDetails(`Part Details - ID: ${part.id}`, html);
+  }
+
+  // Show detailed info for a client AND list of machines belonging to that client
+  async function showClientDetails(client) {
+    // Fetch machines of this client by filtering machines from DB or by IPC (if you want)
+    // Option 1: fetch all machines and filter client_id
+    try {
+      const machines = await window.database.getMachines();
+      const clientMachines = machines.filter(m => m.client_id === client.id);
+
+      let machinesHtml = '';
+      if (clientMachines.length === 0) {
+        machinesHtml = '<p>No machines associated with this client.</p>';
+      } else {
+        machinesHtml = `<ul style="padding-left: 20px;">${clientMachines.map(m => `<li>${m.model} (Status: ${m.status})</li>`).join('')}</ul>`;
+      }
+
+      const html = `
+        <p><strong>Name:</strong> ${client.name}</p>
+        <p><strong>Phone:</strong> ${client.phone || 'N/A'}</p>
+        <h3>Machines Associated</h3>
+        ${machinesHtml}
+      `;
+      renderDetails(`Client Details - ID: ${client.id}`, html);
+    } catch (err) {
+      console.error(err);
+      renderDetails('Error', '<p>Failed to load client machines.</p>');
+    }
+  }
+
+  // Modify existing switchView() function to clear details on view changes
+  async function switchView(view) {
+    menuButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.view === view));
+    viewTitle.textContent = view.charAt(0).toUpperCase() + view.slice(1);
+
+    // Hide all lists initially and clear details
+    machinesList.style.display = 'none';
+    clientsList.style.display = 'none';
+    partsList.style.display = 'none';
+    clearDetails();
+
+    if (view === 'machines') {
+      machinesList.style.display = 'flex';
+      await loadMachines();
+    } else if (view === 'clients') {
+      clientsList.style.display = 'flex';
+      await loadClients();
+    } else if (view === 'parts') {
+      partsList.style.display = 'flex';
+      await loadParts();
+    }
+  }
+
+  // Initial load on app start
+  window.onload = () => {
+    switchView('machines');
+    menuButtons.forEach(button => {
+      button.addEventListener('click', () => switchView(button.dataset.view));
+    });
+  };
+</script>
+</html>
